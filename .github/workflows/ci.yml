@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  validate-and-test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate skill pack
+        run: python scripts/validate_pack.py
+
+      - name: Run smoke tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Verify Unix installer syntax and dry-run
+        if: runner.os == 'Linux'
+        run: bash -n install-global-unix.sh && ./install-global-unix.sh --target all --dry-run

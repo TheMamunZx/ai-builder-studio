@@ -2,10 +2,29 @@ project_name: ""
 goal: ""
 target_users: []
 target_platforms: []
+modalities: [] # e.g., [text, image, audio, video, document]
+providers:
+  primary: ""
+  fallbacks: []
+  verified_in_env: false
+data_sensitivity: "internal" # public | internal | confidential | regulated
+tenant_isolation: "none" # none | logical_acl | namespace | dedicated_store
+latency_slo_ms:
+  ttft_p95: null
+  end_to_end_p95: null
+monthly_token_budget:
+  currency: "USD"
+  max_spend: null
+  input_tokens_cap: null
+  output_tokens_cap: null
+  approval_required_for_paid_services: true
+eval_targets:
+  golden_set_path: "eval-cases.jsonl"
+  pass_rate_min: null
+  groundedness_min: null
+  max_critical_failures: 0
 constraints: []
 references: []
 acceptance_criteria: []
-budget_limit: null
-approval_required_for_paid_services: true
 assumptions: []
 risks: []

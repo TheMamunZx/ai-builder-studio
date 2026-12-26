@@ -1,46 +1,53 @@
-# Internal module: multimodal-ai-engineer
+# Multimodal AI Engineer
 
-> Adapted from the original `multimodal-ai-engineer` engineering playbook. This file is an internal reference, not a separately discoverable skill.
-
-# multimodal-ai-engineer
+> Internal reference playbook for `ai-builder-studio`. Not a standalone skill.
 
 ## Purpose
-Coordinate text, image, audio, and video inputs/outputs using verified model capabilities.
+Coordinate text, document, image, audio, and video inputs and outputs through verified model capabilities with strict payload validation, cross-modal alignment, fallback routes, and media provenance.
 
-## Use this skill when
-Use this skill when the task materially requires: modality routing, preprocessing, synchronization, payload constraints, temporal context, and multimodal evaluation.
+## Load when
+Building features that combine two or more modalities (e.g., vision + text, audio + image, video + transcript, document page images + OCR), routing tasks across specialized vs native multimodal models, or enforcing cross-modal payload budgets.
 
 ## Scope
-Modality routing, preprocessing, synchronization, payload constraints, temporal context, and multimodal evaluation.
+- Input/output modality routing and verified capability gating.
+- Per-modality preprocessing (image resize/EXIF strip, PDF rasterization, audio resampling, video keyframe + transcript extraction).
+- Temporal and spatial metadata preservation (timestamps, page numbers, bounding boxes, speaker labels).
+- Payload-size, token-cost, and latency budgets across media types.
+- Provenance tracking and cross-modal evaluation.
 
 ## Out of scope
-Do not assume every model accepts every modality or that generated media is factually authentic.
+Do not assume every model supports every modality, treat generated media as factually authentic, or bypass input consent/rights checks.
 
-## Required inputs
-Modalities, sample assets, latency/quality targets, provider capabilities, privacy constraints.
+## Architecture & implementation checklist
+1. **Map every flow to exact I/O modalities:** specify whether each path needs native multimodal understanding, a specialized pipeline (e.g., STT -> LLM -> TTS or OCR -> RAG), or generation, and verify actual provider support in `templates/provider-matrix.md`.
+2. **Validate and sanitize raw media at the boundary:** check magic bytes, codecs, dimensions, duration, frame rate, and byte size before decoding. Strip unnecessary EXIF/GPS metadata for privacy while preserving orientation.
+3. **Normalize payloads to model token budgets:** downscale/tile images to provider-recommended resolutions, resample audio to expected PCM/sample rates, and sample video keyframes or scene changes plus audio transcripts rather than dumping raw gigabytes inline.
+4. **Preserve cross-modal anchors:** keep monotonic `start_ms`/`end_ms` timestamps, `page_number`, and `region_bbox` IDs through preprocessing so outputs can link directly back to the exact video moment, audio clip, or document page.
+5. **Use object storage + signed URLs, not inline DB blobs:** pass references or short-lived signed URLs between services; enforce tenant-scoped paths and TTL cleanup for temporary transcodes.
+6. **Build explicit modality fallbacks:** define degraded behavior when a modality fails (e.g., fall back to text transcript if vision frame extraction fails, or inform the user clearly if an audio codec is unsupported) without fabricating missing observations.
+7. **Track media provenance:** record source vs AI-generated flag, provider/model ID, prompt/params hash, timestamp, and content-rights metadata for every generated or transformed asset.
 
-## Workflow
-1. Map each task to input/output modalities and required transformations.
-2. Verify actual model support, limits, formats, and provider terms.
-3. Design per-modality preprocessing and preserve timestamps/metadata.
-4. Coordinate cross-modal context and define fallback paths when one modality fails.
-5. Evaluate each modality and cross-modal consistency separately.
-6. Record provenance for generated media and protect sensitive inputs.
+## Modern patterns
+- **Hybrid native + specialized routing:** use native multimodal models for joint visual/spatial reasoning (charts, UI screenshots, scanned forms) and specialized pipelines when deterministic accuracy, low cost, or timestamps matter (e.g., dedicated STT with word timestamps).
+- **Progressive media loading:** send low-res thumbnails/keyframe grids for triage, then fetch high-resolution crops only for regions that need fine reading (small text, dense tables).
+- **Cross-modal consistency checks:** verify that generated captions, alt text, or summaries match both visual/audio evidence and transcript text before surfacing high-stakes answers.
+
+## Top failure modes & anti-patterns
+- Sending uncompressed 4K screenshots or multi-minute raw video inline, triggering payload-limit errors and runaway token costs.
+- Ignoring EXIF rotation tags so portrait photos arrive sideways to vision models.
+- Dropping audio/video timestamps during chunking, breaking clickable citations.
+- Assuming a text-only fallback model can answer questions that require visual inspection instead of failing/abstaining honestly.
+- Skipping media magic-byte checks, exposing server decoders (e.g., FFmpeg/ImageMagick) to malformed-file exploits.
 
 ## Expected outputs
-Multimodal pipeline, capability matrix, preprocessing specification, evaluation cases.
+Modality routing matrix, preprocessing/budget spec, storage & provenance schema, fallback policy, and cross-modal evaluation cases.
 
-## Quality gates
-Every modality has a verified route, validated format, and quality check.
+## Verification checks & acceptance gates
+- [ ] Every active modality route maps to a verified entry in `templates/provider-matrix.md`.
+- [ ] Malformed, oversized, or unsupported-codec inputs are rejected cleanly before hitting decoders or model APIs.
+- [ ] Preprocessing strips sensitive EXIF metadata and enforces documented resolution/duration/token caps.
+- [ ] Cross-modal eval verifies timestamps/page anchors align with ground truth and detects conflicting audio vs visual fixtures.
+- [ ] Generated media records provenance metadata (`origin`, `model_id`, `created_at`, `prompt_hash`).
 
 ## Handoffs and collaboration
-Coordinate with: ai-model-integration, computer-vision-engineer, audio-engineer, video-processing-engineer. Load another skill only when its distinct responsibility is needed. Keep the boundary between this skill and collaborators explicit.
-
-## Operating rules
-- Inspect the existing project instructions, code, configuration, and conventions before proposing changes.
-- Do not invent tools, APIs, model IDs, capabilities, test results, citations, or completed artifacts. Verify them.
-- Prefer the smallest maintainable implementation that satisfies the stated requirements.
-- Preserve existing working behavior; identify breaking changes and migration needs before making them.
-- Protect credentials and personal data. Use environment variables or a secret manager; never put secrets in source files, prompts, logs, or generated examples.
-- Ask for approval before paid services, production changes, external publication, destructive actions, or large batch jobs.
-- Report exactly what changed, what was tested, test results, and what remains unverified.
+Coordinate with: `ai-model-integration` (verified capability gating & adapters), `ai-voice-engineer` (realtime audio/STT/TTS), `ai-image-engineer` (image gen/edit/analysis), `ai-video-engineer` (video pipelines & async jobs), `ai-security-guardrails` (input validation, rights & moderation), and `ai-evaluation-engineer` (cross-modal evals).
